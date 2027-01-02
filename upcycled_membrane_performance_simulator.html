@@ -1,0 +1,1942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upcycled Membrane Performance Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #151e30;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --cyan: #06b6d4;
+      --teal: #14b8a6;
+      --violet: #a855f7;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+
+    /* Error fallback banner (hidden unless JS throws) */
+    #errorBanner {
+      display: none;
+      background: #450a0a;
+      border-bottom: 2px solid var(--rose);
+      color: #fecdd3;
+      padding: 12px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+
+    .app {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 12px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Compact Header */
+    .header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+    }
+    .brand p {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg button.active {
+      background: var(--cyan);
+      color: #020617;
+    }
+
+    select, .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+    select:hover, .btn:hover { border-color: var(--cyan); }
+    .btn-cyan {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--cyan);
+      color: #67e8f9;
+    }
+    .btn-cyan:hover { background: rgba(6, 182, 212, 0.28); }
+    .btn-rose {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--rose);
+      color: #fda4af;
+    }
+
+    .mode-banner {
+      background: rgba(6, 182, 212, 0.08);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      color: #bae6fd;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      display: none;
+    }
+    .mode-banner.show { display: block; }
+
+    /* Pinned Live Crossflow Visualizer Card */
+    .viz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .viz-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 220px;
+      background: #070d19;
+    }
+    #vizCanvas {
+      display: block;
+      width: 100%;
+      height: 220px;
+    }
+
+    .viz-badge {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      background: rgba(11, 17, 32, 0.85);
+      border: 1px solid var(--cyan);
+      color: #67e8f9;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+    }
+
+    .playback {
+      background: var(--surface-2);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .scrubber-wrap {
+      flex: 1 1 220px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 180px;
+    }
+    .scrubber-wrap input[type="range"] {
+      flex: 1;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #67e8f9;
+      min-width: 92px;
+      text-align: right;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    @media (max-width: 1020px) {
+      .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      min-width: 0;
+    }
+    .kpi.warn {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.08);
+    }
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Main 2-Column Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    /* Tabs + Plot Area */
+    .main-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border-hi); }
+    .tab-btn.active {
+      background: rgba(6, 182, 212, 0.16);
+      border-color: var(--cyan);
+      color: #67e8f9;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .tab-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .tab-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .eq-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--cyan);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #bae6fd;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+
+    .plot-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .plot-grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .plot-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      min-width: 0;
+    }
+    .plot-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .plot-wrap {
+      position: relative;
+      width: 100%;
+      height: 250px;
+    }
+    .plot-wrap.tall { height: 310px; }
+    .plot-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .toolbar-inline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .toolbar-inline label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Summary Table */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    th, td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 10.5px;
+    }
+    td.num {
+      font-family: var(--font-mono);
+      text-align: right;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Collapsible Audit Notes */
+    details.audit {
+      margin-top: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    details.audit summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--amber);
+    }
+    details.audit ul {
+      margin-top: 8px;
+      margin-left: 18px;
+      color: var(--muted);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Right Parameter Panel */
+    .param-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .param-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .param-header h3 { font-size: 13px; font-weight: 700; }
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .param-group-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      margin-top: 2px;
+    }
+    .param-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .param-row-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+    .param-row-top span:first-child { color: var(--muted); }
+    .param-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #f8fafc;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .param-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+    .hidden { display: none !important; }
+
+    /* Hover Tooltip */
+    #tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: none;
+      background: rgba(11, 17, 32, 0.96);
+      border: 1px solid var(--cyan);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #f8fafc;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="errorBanner"></div>
+  <div id="tooltip"></div>
+
+  <div class="app">
+    <!-- COMPACT HEADER -->
+    <header class="header">
+      <div class="brand">
+        <h1>Upcycled Membrane Performance Simulator</h1>
+        <p>B.Sc. Thesis &bull; Modeling Upcycled End-of-Life RO Membranes for Wastewater Treatment</p>
+      </div>
+      <div class="header-controls">
+        <div class="seg" role="group" aria-label="Physics Mode">
+          <button id="btnModeOrig" class="active" type="button">Original Script</button>
+          <button id="btnModeCorr" type="button">Corrected Physics</button>
+        </div>
+        <select id="presetSelect" aria-label="Preset Scenario">
+          <option value="default">Default UF (1 bar)</option>
+          <option value="tmp3">Script Comment TMP (3 bar)</option>
+          <option value="crossflow">Enhanced Crossflow (k = 1.5e-4)</option>
+          <option value="highdye">High-Dye Textile Feed (250 mg/L)</option>
+        </select>
+        <button id="btnCopy" class="btn" type="button">Copy Summary</button>
+        <button id="btnExport" class="btn btn-cyan" type="button">Export CSV</button>
+      </div>
+    </header>
+
+    <div id="modeBanner" class="mode-banner"></div>
+
+    <!-- PINNED LIVE CROSSFLOW MEMBRANE VISUALIZER -->
+    <section class="viz-card" aria-label="Live Crossflow Membrane Visualizer">
+      <div class="viz-canvas-wrap">
+        <canvas id="vizCanvas"></canvas>
+        <div id="vizBadge" class="viz-badge">ALL MODELS &bull; OVERVIEW</div>
+      </div>
+      <div class="playback">
+        <button id="btnPlay" class="btn btn-cyan" type="button">&#9654; Play</button>
+        <button id="btnReset" class="btn" type="button">&#8634; Reset</button>
+        <button id="btnSpeed" class="btn" type="button">1&times;</button>
+        <div class="scrubber-wrap">
+          <input id="timeScrubber" type="range" min="0" max="180" step="0.5" value="0" aria-label="Filtration time scrubber" />
+          <span id="timeReadout" class="time-readout">t = 0.0 min</span>
+        </div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi">
+          <div class="kpi-label">Clean Flux Jw</div>
+          <div id="kpiClean" class="kpi-val">—</div>
+          <div id="kpiCleanSub" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Current Flux Jw(t)</div>
+          <div id="kpiCurr" class="kpi-val">—</div>
+          <div id="kpiCurrSub" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Observed R</div>
+          <div id="kpiRobs" class="kpi-val">—</div>
+          <div class="kpi-sub">1 &minus; Cp / Cf</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">True R (CP-corr.)</div>
+          <div id="kpiRtrue" class="kpi-val">—</div>
+          <div class="kpi-sub">1 &minus; Cp / Cm</div>
+        </div>
+        <div id="kpiCpBox" class="kpi">
+          <div class="kpi-label">CP Modulus Cm/Cb</div>
+          <div id="kpiCP" class="kpi-val">—</div>
+          <div id="kpiCmSub" class="kpi-sub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cake / Total R</div>
+          <div id="kpiRc" class="kpi-val">—</div>
+          <div id="kpiRtSub" class="kpi-sub">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN 2-COLUMN WORKSPACE -->
+    <div class="workspace">
+      <!-- LEFT: TABS + PLOTS -->
+      <main class="main-card">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="summary" type="button">Summary (All 5)</button>
+          <button class="tab-btn" data-tab="m1" type="button">Model 1: Darcy</button>
+          <button class="tab-btn" data-tab="m2" type="button">Model 2: Resistance</button>
+          <button class="tab-btn" data-tab="m3" type="button">Model 3: Rejection</button>
+          <button class="tab-btn" data-tab="m4" type="button">Model 4: CP (Film Theory)</button>
+          <button class="tab-btn" data-tab="m5" type="button">Model 5: Fouling</button>
+        </div>
+
+        <!-- TAB: SUMMARY -->
+        <div id="tab-summary" class="tab-pane active">
+          <div class="tab-header">
+            <h2>Performance Summary (All 5 Models)</h2>
+          </div>
+          <div class="plot-grid-2">
+            <div class="plot-card">
+              <div class="plot-title"><span>1. Pure Water Flux (Darcy)</span></div>
+              <div class="plot-wrap"><canvas id="sumM1"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>2. Flux Decline (Resistance-in-Series)</span></div>
+              <div class="plot-wrap"><canvas id="sumM2"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>5. Fouling Dynamics (Eq. 2.7)</span></div>
+              <div class="plot-wrap"><canvas id="sumM5"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>3+4. Observed vs. True Rejection</span></div>
+              <div class="plot-wrap"><canvas id="sumBar"></canvas></div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Metric</th>
+                  <th>Units</th>
+                  <th style="text-align:right">Active Mode</th>
+                  <th style="text-align:right">Original Script</th>
+                  <th style="text-align:right">Corrected Physics</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTbody"></tbody>
+            </table>
+          </div>
+
+          <details class="audit">
+            <summary>Physics Audit Notes (Original Script vs. Corrected Physics)</summary>
+            <ul>
+              <li><strong>TMP comment mismatch:</strong> <code>dP = 1e5 Pa</code> is <strong>1 bar</strong>, whereas the inline comment says <code>= 3 bar</code>.</li>
+              <li><strong>Carman&ndash;Kozeny units:</strong> Original <code>rc = 180*mu*(1-eps)^2/(Dp^2*eps^3)</code> double-counts <code>mu</code> and omits particle density <code>rho_p</code>. Corrected mode uses <code>alpha = 180*(1-eps)/(rho_p*Dp^2*eps^3)</code> [m/kg].</li>
+              <li><strong>Negligible cake rate:</strong> Original <code>mc_rate = 1e-7 kg/(m&sup2;&middot;min)</code> gives <code>Rc(180) = 1.82e7 m&#8315;&sup1;</code> (invisible vs <code>Rm = 1.5e12</code>). Corrected mode couples <code>dm_c/dt = Jw(t)*(Cf*1e-3)*R_obs</code>.</li>
+              <li><strong>Extreme CP at low k<sub>mt</sub>:</strong> With <code>k_mt = 2e-5 m/s</code>, <code>CP = 28.03</code> at 1 bar (and <code>22,026</code> at 3 bar). Try the <em>Enhanced Crossflow</em> preset for realistic UF CP (~1.5&ndash;1.9).</li>
+              <li><strong>Boundary-layer profile mismatch:</strong> Original <code>C(y) = Cf + (Cm-Cf)*exp(-5*y)</code> does not converge strictly to <code>Cb</code> at <code>y = 1</code>; corrected mode normalizes <code>(exp(-5*y)-exp(-5))/(1-exp(-5))</code>.</li>
+              <li><strong>Water viscosity at 25 &deg;C:</strong> Corrected mode defaults to <code>0.89 mPa&middot;s</code> instead of <code>1.00 mPa&middot;s</code> (~20 &deg;C).</li>
+              <li><strong>Model 5 steady state:</strong> At <code>t = 180 min</code>, <code>Rf(t)</code> reaches <strong>83.5%</strong> of <code>R*</code> (<code>205.67 LMH</code> vs true asymptote <code>200.00 LMH</code>).</li>
+            </ul>
+          </details>
+        </div>
+
+        <!-- TAB: MODEL 1 -->
+        <div id="tab-m1" class="tab-pane">
+          <div class="tab-header">
+            <h2>Model 1: Darcy's Law &mdash; Pure Water Flux</h2>
+            <button id="simM1" class="btn btn-cyan" type="button">&#9654; Simulate Model 1</button>
+          </div>
+          <div class="eq-box">Eq. 2.2: Jw = dP / (mu * Rm) &nbsp;[m/s] &nbsp;|&nbsp; Jw_LMH = Jw * 3.6e6 &nbsp;[L/(m&sup2;&middot;h)]</div>
+          <div class="plot-card">
+            <div class="plot-title"><span>Pure Water Flux Jw (LMH) vs. TMP (0.5&ndash;6.0 bar)</span></div>
+            <div class="plot-wrap tall"><canvas id="cM1"></canvas></div>
+          </div>
+        </div>
+
+        <!-- TAB: MODEL 2 -->
+        <div id="tab-m2" class="tab-pane">
+          <div class="tab-header">
+            <h2>Model 2: Resistance-in-Series Framework</h2>
+            <button id="simM2" class="btn btn-cyan" type="button">&#9654; Simulate Model 2</button>
+          </div>
+          <div class="eq-box">Eq. 2.3: Rt(t) = Rm + Rp(t) + Rc(t) &nbsp;|&nbsp; Jw(t) = dP / (mu * Rt(t)) &nbsp;|&nbsp; Eq. 2.4: Carman&ndash;Kozeny</div>
+          <div class="plot-grid-2">
+            <div class="plot-card">
+              <div class="plot-title"><span>Flux Decline Jw(t) vs. Time</span></div>
+              <div class="plot-wrap"><canvas id="cM2Flux"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>Resistances (&times;10&sup1;&sup2; m&#8315;&sup1;) vs. Time</span></div>
+              <div class="plot-wrap"><canvas id="cM2Res"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: MODEL 3 -->
+        <div id="tab-m3" class="tab-pane">
+          <div class="tab-header">
+            <h2>Model 3: Solute Rejection Rate</h2>
+            <button id="simM3" class="btn btn-cyan" type="button">&#9654; Simulate Model 3</button>
+          </div>
+          <div class="eq-box">Eq. 2.5: R_obs = 1 &minus; (Cp / Cf) &nbsp;|&nbsp; R_true = 1 &minus; (Cp / Cm)</div>
+          <div class="plot-card">
+            <div class="plot-title"><span>Observed Rejection R (%) vs. Permeate Concentration Cp (mg/L)</span></div>
+            <div class="plot-wrap tall"><canvas id="cM3"></canvas></div>
+          </div>
+        </div>
+
+        <!-- TAB: MODEL 4 -->
+        <div id="tab-m4" class="tab-pane">
+          <div class="tab-header">
+            <h2>Model 4: Concentration Polarization (Film Theory)</h2>
+            <button id="simM4" class="btn btn-cyan" type="button">&#9654; Simulate Model 4</button>
+          </div>
+          <div class="eq-box">Eq. 2.6: CP = Cm / Cb = exp(Jw / k_mt) &nbsp;|&nbsp; Original: Cm = Cf*CP &nbsp;|&nbsp; Corrected: Cm = Cp + (Cf&minus;Cp)*CP</div>
+          <div class="toolbar-inline">
+            <button id="btnCpScale" class="btn" type="button">Y-Axis: Auto (Log if &gt;50)</button>
+            <label><input id="chkUseCleanJw" type="checkbox" /> Evaluate CP using Clean Jw (Corrected mode)</label>
+          </div>
+          <div class="plot-grid-2">
+            <div class="plot-card">
+              <div class="plot-title"><span>CP Modulus (Cm/Cb) vs. Flux Jw (&mu;m/s)</span></div>
+              <div class="plot-wrap"><canvas id="cM4Mod"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>Boundary-Layer Profile C(y) (y=0 wall &rarr; y=1 bulk)</span></div>
+              <div class="plot-wrap"><canvas id="cM4Prof"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: MODEL 5 -->
+        <div id="tab-m5" class="tab-pane">
+          <div class="tab-header">
+            <h2>Model 5: Physicochemical Fouling Dynamics</h2>
+            <button id="simM5" class="btn btn-cyan" type="button">&#9654; Simulate Model 5</button>
+          </div>
+          <div class="eq-box">Eq. 2.7: Rf(t) = R* &middot; (1 &minus; p &middot; exp(&minus;q &middot; cr &middot; t)) &nbsp;|&nbsp; Jw_inf = dP / (mu * (Rm + R*))</div>
+          <div class="plot-grid-2">
+            <div class="plot-card">
+              <div class="plot-title"><span>Flux Decline: Model 5 vs. Model 2</span></div>
+              <div class="plot-wrap"><canvas id="cM5Flux"></canvas></div>
+            </div>
+            <div class="plot-card">
+              <div class="plot-title"><span>Fouling Resistance Rf(t) (&times;10&sup1;&sup2; m&#8315;&sup1;)</span></div>
+              <div class="plot-wrap"><canvas id="cM5Rf"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT: PARAMETER PANEL -->
+      <aside class="param-card" aria-label="Simulation Parameters">
+        <div class="param-header">
+          <h3>Parameters</h3>
+          <button id="btnResetParams" class="btn" type="button">Reset Parameters</button>
+        </div>
+
+        <div class="param-group">
+          <div class="param-group-title">Membrane &amp; Operating</div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Rm (&times;10&sup1;&sup2; m&#8315;&sup1;)</span><span id="val_Rm" class="param-badge">1.50</span></div>
+            <input id="in_Rm" type="range" min="0.5" max="5.0" step="0.1" value="1.5" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>TMP dP (bar)</span><span id="val_dP" class="param-badge">1.0</span></div>
+            <input id="in_dP" type="range" min="0.5" max="6.0" step="0.1" value="1.0" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Viscosity mu (mPa&middot;s)</span><span id="val_mu" class="param-badge">1.00</span></div>
+            <input id="in_mu" type="range" min="0.5" max="2.0" step="0.01" value="1.0" />
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-group-title">Feed &amp; Mass Transfer</div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Feed Cf (mg/L)</span><span id="val_Cf" class="param-badge">100</span></div>
+            <input id="in_Cf" type="range" min="10" max="500" step="5" value="100" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Permeate Cp (mg/L)</span><span id="val_Cp" class="param-badge">8</span></div>
+            <input id="in_Cp" type="range" min="0" max="100" step="1" value="8" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>k_mt (m/s)</span><span id="val_kmt" class="param-badge">2.0e-5</span></div>
+            <input id="in_kmt" type="range" min="1e-5" max="3e-4" step="5e-6" value="2e-5" />
+          </div>
+        </div>
+
+        <div class="param-group">
+          <div class="param-group-title">Fouling &amp; Cake</div>
+          <div class="param-row">
+            <div class="param-row-top"><span>R* (&times;10&sup1;&sup2; m&#8315;&sup1;)</span><span id="val_Rstar" class="param-badge">0.30</span></div>
+            <input id="in_Rstar" type="range" min="0.05" max="2.0" step="0.05" value="0.30" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>p_coef (&ndash;)</span><span id="val_p" class="param-badge">1.00</span></div>
+            <input id="in_p" type="range" min="0.1" max="1.0" step="0.05" value="1.0" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>q_coef (min&#8315;&sup1;)</span><span id="val_q" class="param-badge">0.010</span></div>
+            <input id="in_q" type="range" min="0.002" max="0.05" step="0.001" value="0.01" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>cr (&ndash;)</span><span id="val_cr" class="param-badge">1.0</span></div>
+            <input id="in_cr" type="range" min="0.5" max="3.0" step="0.1" value="1.0" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>t_max (min)</span><span id="val_tmax" class="param-badge">180</span></div>
+            <input id="in_tmax" type="range" min="30" max="360" step="10" value="180" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Porosity eps_cake</span><span id="val_eps" class="param-badge">0.40</span></div>
+            <input id="in_eps" type="range" min="0.20" max="0.65" step="0.01" value="0.40" />
+          </div>
+          <div class="param-row">
+            <div class="param-row-top"><span>Dp_cake (&mu;m)</span><span id="val_Dp" class="param-badge">1.0</span></div>
+            <input id="in_Dp" type="range" min="0.2" max="5.0" step="0.1" value="1.0" />
+          </div>
+          <div id="row_mcRate" class="param-row">
+            <div class="param-row-top"><span>mc_rate (kg/m&sup2;&middot;min)</span><span id="val_mcRate" class="param-badge">1.0e-7</span></div>
+            <input id="in_mcRate" type="range" min="-8" max="-3" step="0.1" value="-7" />
+          </div>
+          <div id="row_rhoP" class="param-row hidden">
+            <div class="param-row-top"><span>rho_p (kg/m&sup3;)</span><span id="val_rhoP" class="param-badge">1000</span></div>
+            <input id="in_rhoP" type="range" min="500" max="2500" step="50" value="1000" />
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      try {
+        /* ---------------------------------------------------------------
+         * 1. STATE & CONSTANTS
+         * --------------------------------------------------------------- */
+        var N = 500;
+        var LMH = 3.6e6;
+        var state = {
+          mode: "original",
+          tab: "summary",
+          Rm: 1.5e12,
+          dP_bar: 1.0,
+          mu_mPas: 1.00,
+          muTouched: false,
+          Cf: 100,
+          Cp: 8,
+          k_mt: 2e-5,
+          Rstar: 0.3e12,
+          p: 1.0,
+          q: 0.01,
+          cr: 1.0,
+          t_max: 180,
+          eps: 0.4,
+          Dp_um: 1.0,
+          mc_rate: 1e-7,
+          rho_p: 1000,
+          useCleanJwCP: false,
+          cpScaleMode: "auto", // auto | linear | log
+          t: 0,
+          playing: false,
+          speed: 1,
+          sweepModel: null,    // null | "m1" | "m2" | "m3" | "m4" | "m5"
+          sweepProg: 0
+        };
+
+        var PRESETS = {
+          default: { Rm: 1.5e12, dP_bar: 1.0, Cf: 100, Cp: 8, k_mt: 2e-5, Rstar: 0.3e12, p: 1.0, q: 0.01, cr: 1.0, t_max: 180, eps: 0.4, Dp_um: 1.0, mc_rate: 1e-7 },
+          tmp3:    { Rm: 1.5e12, dP_bar: 3.0, Cf: 100, Cp: 8, k_mt: 2e-5, Rstar: 0.3e12, p: 1.0, q: 0.01, cr: 1.0, t_max: 180, eps: 0.4, Dp_um: 1.0, mc_rate: 1e-7 },
+          crossflow: { Rm: 1.5e12, dP_bar: 1.0, Cf: 100, Cp: 8, k_mt: 1.5e-4, Rstar: 0.3e12, p: 1.0, q: 0.01, cr: 1.0, t_max: 180, eps: 0.4, Dp_um: 1.0, mc_rate: 1e-7 },
+          highdye: { Rm: 1.5e12, dP_bar: 1.5, Cf: 250, Cp: 20, k_mt: 1.0e-4, Rstar: 0.3e12, p: 1.0, q: 0.01, cr: 1.8, t_max: 180, eps: 0.4, Dp_um: 1.0, mc_rate: 1e-7 }
+        };
+
+        function $(id) { return document.getElementById(id); }
+        function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+        function fmtNum(v, d) {
+          if (!Number.isFinite(v)) return "∞";
+          if (Math.abs(v) >= 1e5 || (Math.abs(v) > 0 && Math.abs(v) < 1e-2)) return v.toExponential(2);
+          return v.toFixed(d === undefined ? 2 : d);
+        }
+        function drawRoundRect(ctx, x, y, w, h, r) {
+          if (ctx.roundRect) {
+            ctx.beginPath();
+            ctx.roundRect(x, y, w, h, r);
+          } else {
+            ctx.beginPath();
+            ctx.rect(x, y, w, h);
+          }
+        }
+
+        /* ---------------------------------------------------------------
+         * 2. PHYSICS ENGINE (EXACT ORIGINAL & CORRECTED MODES)
+         * --------------------------------------------------------------- */
+        function runPhysics(modeOverride, paramsOverride, evalTime) {
+          var s = paramsOverride || state;
+          var mode = modeOverride || state.mode;
+          var Rm = s.Rm;
+          var dP = s.dP_bar * 1e5;
+          var mu = (mode === "corrected" && !paramsOverride && !state.muTouched)
+            ? 0.89e-3
+            : s.mu_mPas * 1e-3;
+          var Cf = s.Cf;
+          var Cp = clamp(s.Cp, 0, Cf);
+          var k_mt = Math.max(1e-7, s.k_mt);
+          var Rstar = s.Rstar;
+          var p = s.p;
+          var q = s.q;
+          var cr = s.cr;
+          var t_max = s.t_max;
+          var eps = clamp(s.eps, 0.05, 0.9);
+          var Dp = s.Dp_um * 1e-6;
+          var rho_p = s.rho_p;
+
+          var Jw_clean = dP / (mu * Rm);
+          var Jw_clean_LMH = Jw_clean * LMH;
+          var R_obs = Cf > 0 ? 1 - (Cp / Cf) : 0;
+
+          var rc_spec = mode === "corrected"
+            ? (180 * (1 - eps)) / (rho_p * Dp * Dp * Math.pow(eps, 3))
+            : (180 * mu * Math.pow(1 - eps, 2)) / (Dp * Dp * Math.pow(eps, 3));
+
+          var tArr = new Array(N);
+          var RpArr = new Array(N);
+          var RcArr = new Array(N);
+          var RtArr = new Array(N);
+          var Jw2Arr = new Array(N);
+          var Jw2LMH = new Array(N);
+          var RfArr = new Array(N);
+          var Jw5LMH = new Array(N);
+          var mcArr = new Array(N);
+
+          var dt_min = t_max / (N - 1);
+          var dt_sec = dt_min * 60;
+          var mc = 0;
+
+          for (var i = 0; i < N; i++) {
+            var ti = i * dt_min;
+            tArr[i] = ti;
+            var Rp = 0.3e12 * (1 - Math.exp(-0.05 * ti));
+            RpArr[i] = Rp;
+
+            if (mode === "original") {
+              mc = s.mc_rate * ti;
+              mcArr[i] = mc;
+              var Rc = rc_spec * mc;
+              RcArr[i] = Rc;
+              var Rt = Rm + Rp + Rc;
+              RtArr[i] = Rt;
+              var Jw2 = dP / (mu * Rt);
+              Jw2Arr[i] = Jw2;
+              Jw2LMH[i] = Jw2 * LMH;
+            } else {
+              var RcC = rc_spec * mc;
+              RcArr[i] = RcC;
+              mcArr[i] = mc;
+              var RtC = Rm + Rp + RcC;
+              RtArr[i] = RtC;
+              var Jw2C = dP / (mu * RtC);
+              Jw2Arr[i] = Jw2C;
+              Jw2LMH[i] = Jw2C * LMH;
+              mc += Jw2C * (Cf * 1e-3) * R_obs * dt_sec;
+            }
+
+            var Rf = Rstar * (1 - p * Math.exp(-q * cr * ti));
+            RfArr[i] = Rf;
+            Jw5LMH[i] = (dP / (mu * (Rm + Rf))) * LMH;
+          }
+
+          var tNow = clamp(evalTime !== undefined ? evalTime : state.t, 0, t_max);
+          var idx = Math.round((tNow / t_max) * (N - 1));
+          idx = clamp(idx, 0, N - 1);
+
+          var Jw_eval = (mode === "corrected" && !state.useCleanJwCP) ? Jw2Arr[idx] : Jw_clean;
+          var cpRatio = clamp(Jw_eval / k_mt, 0, 700);
+          var CP = Math.exp(cpRatio);
+          var Cm = mode === "corrected" ? Cp + (Cf - Cp) * CP : Cf * CP;
+          var R_true = Cm > 0 ? 1 - (Cp / Cm) : 0;
+
+          var yArr = new Array(100);
+          var cProf = new Array(100);
+          var e5 = Math.exp(-5);
+          for (var j = 0; j < 100; j++) {
+            var y = j / 99;
+            yArr[j] = y;
+            if (mode === "original") {
+              cProf[j] = Cf + (Cm - Cf) * Math.exp(-5 * y);
+            } else {
+              cProf[j] = Cf + (Cm - Cf) * ((Math.exp(-5 * y) - e5) / (1 - e5));
+            }
+          }
+
+          var Jw_inf_LMH = (dP / (mu * (Rm + Rstar))) * LMH;
+          var pctRstar = Rstar > 0 ? (RfArr[N - 1] / Rstar) * 100 : 100;
+
+          return {
+            mode: mode, Rm: Rm, dP: dP, mu: mu, Cf: Cf, Cp: Cp, k_mt: k_mt, Rstar: Rstar,
+            Jw_clean: Jw_clean, Jw_clean_LMH: Jw_clean_LMH, R_obs: R_obs, rc_spec: rc_spec,
+            tArr: tArr, RpArr: RpArr, RcArr: RcArr, RtArr: RtArr,
+            Jw2Arr: Jw2Arr, Jw2LMH: Jw2LMH, RfArr: RfArr, Jw5LMH: Jw5LMH, mcArr: mcArr,
+            idx: idx, Jw_eval: Jw_eval, CP: CP, Cm: Cm, R_true: R_true,
+            yArr: yArr, cProf: cProf, Jw_inf_LMH: Jw_inf_LMH, pctRstar: pctRstar
+          };
+        }
+
+        /* ---------------------------------------------------------------
+         * 3. DEFENSIVE DPR-SCALED CANVAS HELPER & HOVER TOOLTIP
+         * --------------------------------------------------------------- */
+        var chartMeta = {};
+        var tooltip = $("tooltip");
+
+        function setupCanvas(canvas) {
+          var parent = canvas.parentElement;
+          var w = Math.max(parent ? parent.clientWidth : 600, 260);
+          var h = Math.max(parent ? parent.clientHeight : 240, 180);
+          var dpr = window.devicePixelRatio || 1;
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          var ctx = canvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          return { ctx: ctx, w: w, h: h };
+        }
+
+        function attachHover(canvasId) {
+          var c = $(canvasId);
+          if (!c || c.dataset.bound) return;
+          c.dataset.bound = "1";
+          c.addEventListener("mousemove", function (e) {
+            var m = chartMeta[canvasId];
+            if (!m || m.kind !== "line") { tooltip.style.display = "none"; return; }
+            var rect = c.getBoundingClientRect();
+            var mx = e.clientX - rect.left;
+            var my = e.clientY - rect.top;
+            if (mx < m.pl || mx > m.pl + m.pw || my < m.pt || my > m.pt + m.ph) {
+              tooltip.style.display = "none";
+              return;
+            }
+            var xVal = m.xMin + ((mx - m.pl) / m.pw) * (m.xMax - m.xMin);
+            var lines = [m.xLabel + ": " + (m.fmtX ? m.fmtX(xVal) : fmtNum(xVal, 2))];
+            for (var si = 0; si < m.series.length; si++) {
+              var ser = m.series[si];
+              var best = 0, bestD = Infinity;
+              for (var i = 0; i < ser.xs.length; i++) {
+                var d = Math.abs(ser.xs[i] - xVal);
+                if (d < bestD) { bestD = d; best = i; }
+              }
+              lines.push(ser.name + ": " + (m.fmtY ? m.fmtY(ser.ys[best]) : fmtNum(ser.ys[best], 2)));
+            }
+            tooltip.innerHTML = lines.join("<br>");
+            tooltip.style.display = "block";
+            tooltip.style.left = Math.min(window.innerWidth - 190, e.clientX + 12) + "px";
+            tooltip.style.top = Math.max(8, e.clientY - 12) + "px";
+          });
+          c.addEventListener("mouseleave", function () { tooltip.style.display = "none"; });
+        }
+
+        function drawPlot(canvasId, cfg) {
+          var c = $(canvasId);
+          if (!c) return;
+          var s = setupCanvas(c);
+          var ctx = s.ctx, w = s.w, h = s.h;
+          var pl = cfg.padLeft || 54, pr = 16, pt = 20, pb = 38;
+          var pw = w - pl - pr, ph = h - pt - pb;
+
+          ctx.fillStyle = "#0b1322";
+          ctx.fillRect(0, 0, w, h);
+
+          var xMin = cfg.xMin, xMax = cfg.xMax;
+          var yMin = cfg.yMin, yMax = cfg.yMax;
+          if (!Number.isFinite(yMin)) yMin = 0;
+          if (!Number.isFinite(yMax) || yMax <= yMin) yMax = yMin + 1;
+          var logY = !!cfg.logY;
+
+          function mx(x) { return pl + ((x - xMin) / (xMax - xMin)) * pw; }
+          function my(y) {
+            if (logY) {
+              var a = Math.log10(Math.max(1e-6, yMin));
+              var b = Math.log10(Math.max(1e-5, yMax));
+              var v = Math.log10(Math.max(1e-6, y));
+              return pt + ph - ((v - a) / (b - a)) * ph;
+            }
+            return pt + ph - ((y - yMin) / (yMax - yMin)) * ph;
+          }
+
+          // Grid
+          ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+          ctx.lineWidth = 1;
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "10.5px ui-monospace, Consolas, monospace";
+          ctx.textAlign = "center";
+          for (var i = 0; i <= 5; i++) {
+            var xv = xMin + (i / 5) * (xMax - xMin);
+            var xp = mx(xv);
+            ctx.beginPath(); ctx.moveTo(xp, pt); ctx.lineTo(xp, pt + ph); ctx.stroke();
+            ctx.fillText(cfg.fmtX ? cfg.fmtX(xv) : fmtNum(xv, 1), xp, pt + ph + 14);
+          }
+
+          ctx.textAlign = "right";
+          for (var j = 0; j <= 5; j++) {
+            var yv, yp;
+            if (logY) {
+              var lyA = Math.log10(Math.max(1e-6, yMin));
+              var lyB = Math.log10(Math.max(1e-5, yMax));
+              yv = Math.pow(10, lyA + (j / 5) * (lyB - lyA));
+              yp = pt + ph - (j / 5) * ph;
+            } else {
+              yv = yMin + (j / 5) * (yMax - yMin);
+              yp = my(yv);
+            }
+            ctx.beginPath(); ctx.moveTo(pl, yp); ctx.lineTo(pl + pw, yp); ctx.stroke();
+            ctx.fillText(cfg.fmtY ? cfg.fmtY(yv) : fmtNum(yv, 1), pl - 6, yp + 3.5);
+          }
+
+          ctx.strokeStyle = "#334155";
+          ctx.strokeRect(pl, pt, pw, ph);
+
+          // Axis labels
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "11px system-ui, -apple-system, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(cfg.xLabel || "", pl + pw / 2, h - 6);
+          ctx.save();
+          ctx.translate(14, pt + ph / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.fillText(cfg.yLabel || "", 0, 0);
+          ctx.restore();
+
+          ctx.save();
+          ctx.beginPath(); ctx.rect(pl, pt, pw, ph); ctx.clip();
+
+          // Horizontal lines
+          (cfg.hLines || []).forEach(function (hl) {
+            if (!Number.isFinite(hl.y)) return;
+            var yp = my(hl.y);
+            ctx.save();
+            ctx.strokeStyle = hl.color || "#14b8a6";
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(pl, yp); ctx.lineTo(pl + pw, yp); ctx.stroke();
+            ctx.setLineDash([]);
+            if (hl.label) {
+              ctx.fillStyle = hl.color || "#14b8a6";
+              ctx.font = "10.5px ui-monospace, Consolas, monospace";
+              ctx.textAlign = hl.align || "left";
+              ctx.fillText(hl.label, hl.align === "right" ? pl + pw - 6 : pl + 6, Math.max(pt + 11, yp - 4));
+            }
+            ctx.restore();
+          });
+
+          // Vertical lines
+          (cfg.vLines || []).forEach(function (vl) {
+            if (!Number.isFinite(vl.x)) return;
+            var xp = mx(vl.x);
+            ctx.save();
+            ctx.strokeStyle = vl.color || "#f59e0b";
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.moveTo(xp, pt); ctx.lineTo(xp, pt + ph); ctx.stroke();
+            ctx.setLineDash([]);
+            if (vl.label) {
+              ctx.fillStyle = vl.color || "#f59e0b";
+              ctx.font = "10.5px ui-monospace, Consolas, monospace";
+              ctx.textAlign = xp > pl + pw * 0.72 ? "right" : "left";
+              ctx.fillText(vl.label, xp > pl + pw * 0.72 ? xp - 5 : xp + 5, pt + 12);
+            }
+            ctx.restore();
+          });
+
+          // Series
+          cfg.series.forEach(function (ser) {
+            ctx.save();
+            ctx.strokeStyle = ser.color;
+            ctx.lineWidth = ser.width || 2.2;
+            if (ser.dash) ctx.setLineDash(ser.dash);
+            ctx.beginPath();
+            var started = false;
+            for (var k = 0; k < ser.xs.length; k++) {
+              var xv = ser.xs[k], yv = ser.ys[k];
+              if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
+              var px = mx(xv), py = my(yv);
+              if (!started) { ctx.moveTo(px, py); started = true; }
+              else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.restore();
+          });
+
+          // Markers
+          (cfg.markers || []).forEach(function (m) {
+            if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) return;
+            var px = mx(m.x), py = my(m.y);
+            ctx.save();
+            ctx.fillStyle = m.color || "#f43f5e";
+            ctx.beginPath(); ctx.arc(px, py, m.r || 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#0b1120"; ctx.lineWidth = 2; ctx.stroke();
+            if (m.label) {
+              ctx.fillStyle = m.color || "#f8fafc";
+              ctx.font = "600 10.5px ui-monospace, Consolas, monospace";
+              ctx.textAlign = px > pl + pw * 0.65 ? "right" : "left";
+              ctx.fillText(m.label, px > pl + pw * 0.65 ? px - 9 : px + 9, Math.max(pt + 12, py - 7));
+            }
+            ctx.restore();
+          });
+
+          ctx.restore();
+
+          // Legend
+          if (cfg.series.length > 1 || cfg.forceLegend) {
+            var lx = pl + pw - 4;
+            ctx.font = "10.5px system-ui, sans-serif";
+            ctx.textAlign = "right";
+            for (var li = cfg.series.length - 1; li >= 0; li--) {
+              var ls = cfg.series[li];
+              var tw = ctx.measureText(ls.name).width;
+              ctx.fillStyle = "#cbd5e1";
+              ctx.fillText(ls.name, lx, pt - 5);
+              ctx.strokeStyle = ls.color;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath(); ctx.moveTo(lx - tw - 16, pt - 8.5); ctx.lineTo(lx - tw - 4, pt - 8.5); ctx.stroke();
+              lx -= tw + 24;
+            }
+          }
+
+          chartMeta[canvasId] = { kind: "line", pl: pl, pt: pt, pw: pw, ph: ph, xMin: xMin, xMax: xMax, series: cfg.series, xLabel: cfg.xLabel || "x", fmtX: cfg.fmtX, fmtY: cfg.fmtY };
+          attachHover(canvasId);
+        }
+
+        function drawBar(canvasId, labels, vals, colors, targetY) {
+          var c = $(canvasId);
+          if (!c) return;
+          var s = setupCanvas(c);
+          var ctx = s.ctx, w = s.w, h = s.h;
+          var pl = 48, pr = 16, pt = 18, pb = 34;
+          var pw = w - pl - pr, ph = h - pt - pb;
+
+          ctx.fillStyle = "#0b1322";
+          ctx.fillRect(0, 0, w, h);
+
+          function my(v) { return pt + ph - (clamp(v, 0, 105) / 105) * ph; }
+
+          ctx.strokeStyle = "rgba(51,65,85,0.45)";
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "10.5px ui-monospace, Consolas, monospace";
+          ctx.textAlign = "right";
+          for (var g = 0; g <= 100; g += 20) {
+            var gy = my(g);
+            ctx.beginPath(); ctx.moveTo(pl, gy); ctx.lineTo(pl + pw, gy); ctx.stroke();
+            ctx.fillText(g + "%", pl - 6, gy + 3.5);
+          }
+          ctx.strokeStyle = "#334155";
+          ctx.strokeRect(pl, pt, pw, ph);
+
+          var bw = Math.min(72, pw / (labels.length * 2.1));
+          for (var i = 0; i < labels.length; i++) {
+            var cx = pl + ((i + 0.5) / labels.length) * pw;
+            var val = clamp(Number.isFinite(vals[i]) ? vals[i] : 0, 0, 100);
+            var y = my(val);
+            ctx.fillStyle = colors[i];
+            drawRoundRect(ctx, cx - bw / 2, y, bw, pt + ph - y, 6);
+            ctx.fill();
+            ctx.fillStyle = "#f8fafc";
+            ctx.font = "700 12px ui-monospace, Consolas, monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(val.toFixed(1) + "%", cx, Math.max(pt + 12, y - 5));
+            ctx.fillStyle = "#cbd5e1";
+            ctx.font = "11px system-ui, sans-serif";
+            ctx.fillText(labels[i], cx, pt + ph + 18);
+          }
+
+          if (Number.isFinite(targetY)) {
+            var ty = my(targetY);
+            ctx.save();
+            ctx.strokeStyle = "#f43f5e";
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(pl, ty); ctx.lineTo(pl + pw, ty); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#fda4af";
+            ctx.font = "10.5px ui-monospace, Consolas, monospace";
+            ctx.textAlign = "left";
+            ctx.fillText("90% target", pl + 6, ty - 4);
+            ctx.restore();
+          }
+          chartMeta[canvasId] = { kind: "bar" };
+        }
+
+        /* ---------------------------------------------------------------
+         * 4. LIVE CROSSFLOW MEMBRANE VISUALIZER (60 FPS)
+         * --------------------------------------------------------------- */
+        var particles = [];
+        for (var pi = 0; pi < 95; pi++) {
+          particles.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: 2.0 + (pi % 3) * 0.8,
+            sp: 0.18 + (pi % 7) * 0.035,
+            perm: (pi % 100) / 100,
+            color: pi % 3 === 0 ? "#a855f7" : (pi % 3 === 1 ? "#ec4899" : "#f59e0b")
+          });
+        }
+        var droplets = [];
+        for (var di = 0; di < 24; di++) {
+          droplets.push({ x: (di + 0.5) / 24, y: Math.random() });
+        }
+
+        var animPhase = 0;
+        function renderVisualizer(sim) {
+          var c = $("vizCanvas");
+          if (!c) return;
+          var s = setupCanvas(c);
+          var ctx = s.ctx, w = s.w, h = s.h;
+
+          var padX = 16;
+          var chW = w - padX * 2;
+          var feedTop = 28;
+          var feedH = 74;
+          var memTop = feedTop + feedH;
+          var memH = 38;
+          var permTop = memTop + memH;
+          var permH = h - permTop - 16;
+
+          ctx.fillStyle = "#070d19";
+          ctx.fillRect(0, 0, w, h);
+
+          // Feed channel gradient
+          var fg = ctx.createLinearGradient(0, feedTop, 0, memTop);
+          fg.addColorStop(0, "rgba(6, 182, 212, 0.12)");
+          fg.addColorStop(1, "rgba(6, 182, 212, 0.24)");
+          ctx.fillStyle = fg;
+          ctx.fillRect(padX, feedTop, chW, feedH);
+
+          // CP boundary layer glow (log-scaled for extreme CP)
+          var cpLog = clamp(Math.log10(Math.max(1, sim.CP)) / 2.2, 0.08, 1);
+          var cpH = 8 + cpLog * 26;
+          var cg = ctx.createLinearGradient(0, memTop - cpH, 0, memTop);
+          cg.addColorStop(0, "rgba(245, 158, 11, 0)");
+          cg.addColorStop(1, sim.CP > 5 ? "rgba(244, 63, 94, 0.58)" : "rgba(245, 158, 11, 0.42)");
+          ctx.fillStyle = cg;
+          ctx.fillRect(padX, memTop - cpH, chW, cpH);
+
+          // Amber granular cake deposit layer scaled to Rc / Rm
+          var rcFrac = sim.RcArr[sim.idx] / Math.max(1e6, sim.Rm);
+          var cakeH = rcFrac > 0 ? clamp(2 + rcFrac * 90, 2, 18) : 0;
+          if (cakeH > 0) {
+            ctx.fillStyle = "rgba(245, 158, 11, 0.78)";
+            ctx.fillRect(padX, memTop - cakeH, chW, cakeH);
+            ctx.fillStyle = "rgba(254, 243, 199, 0.4)";
+            for (var gi = 0; gi < 38; gi++) {
+              ctx.fillRect(padX + ((gi * 47) % chW), memTop - cakeH + ((gi * 13) % Math.max(2, cakeH)), 2, 2);
+            }
+          }
+
+          // Dye particles
+          var permRatio = sim.Cf > 0 ? clamp(sim.Cp / sim.Cf, 0, 1) : 0;
+          var nActive = clamp(Math.round(sim.Cf / 3.2), 16, particles.length);
+          for (var i = 0; i < nActive; i++) {
+            var p = particles[i];
+            var px = padX + (((p.x + animPhase * p.sp) % 1) * chW);
+            var passes = p.perm < permRatio;
+            if (passes) {
+              var py = permTop + (((p.y + animPhase * 0.45) % 1) * (permH - 6)) + 3;
+              ctx.fillStyle = p.color;
+              ctx.globalAlpha = 0.65;
+              ctx.beginPath(); ctx.arc(px, py, p.r * 0.85, 0, Math.PI * 2); ctx.fill();
+              ctx.globalAlpha = 1;
+            } else {
+              var fy = feedTop + 6 + p.y * Math.max(12, feedH - cakeH - 12);
+              ctx.fillStyle = p.color;
+              ctx.beginPath(); ctx.arc(px, fy, p.r, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+
+          // Membrane layer
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(padX, memTop, chW, memH);
+
+          // Pore channels with Rp darkening
+          var nPores = Math.max(10, Math.floor(chW / 34));
+          var rpFrac = clamp(sim.RpArr[sim.idx] / 0.3e12, 0, 1);
+          for (var k = 0; k < nPores; k++) {
+            var kx = padX + ((k + 0.5) / nPores) * chW;
+            ctx.fillStyle = "rgba(6, 182, 212, 0.32)";
+            ctx.fillRect(kx - 3, memTop, 6, memH);
+            ctx.fillStyle = "rgba(168, 85, 247, 0.82)";
+            ctx.fillRect(kx - 3.5, memTop, 7, rpFrac * memH * 0.65);
+          }
+
+          // Permeate channel
+          ctx.fillStyle = "rgba(20, 184, 166, 0.14)";
+          ctx.fillRect(padX, permTop, chW, permH);
+
+          // Permeate arrows scaled to live Jw(t)
+          var jwNow = sim.Jw2LMH[sim.idx];
+          var arrowThick = clamp(1 + jwNow / 160, 1.2, 3.8);
+          ctx.strokeStyle = "#06b6d4";
+          ctx.lineWidth = arrowThick;
+          for (var d = 0; d < droplets.length; d += 2) {
+            var dx = padX + droplets[d].x * chW;
+            var dy1 = permTop + 4 + (((droplets[d].y + animPhase * clamp(jwNow / 180, 0.25, 2.2)) % 1) * Math.max(10, permH - 22));
+            var dy2 = dy1 + 14;
+            ctx.beginPath();
+            ctx.moveTo(dx, dy1); ctx.lineTo(dx, dy2);
+            ctx.moveTo(dx - 3.5, dy2 - 4); ctx.lineTo(dx, dy2); ctx.lineTo(dx + 3.5, dy2 - 4);
+            ctx.stroke();
+          }
+
+          // Channel borders
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(padX, feedTop, chW, feedH + memH + permH);
+          ctx.beginPath();
+          ctx.moveTo(padX, memTop); ctx.lineTo(padX + chW, memTop);
+          ctx.moveTo(padX, permTop); ctx.lineTo(padX + chW, permTop);
+          ctx.stroke();
+
+          // Right & bottom labels
+          ctx.font = "600 10.5px ui-monospace, Consolas, monospace";
+          ctx.fillStyle = "#e2e8f0";
+          ctx.textAlign = "right";
+          ctx.fillText("RETENTATE  ->  Cf=" + sim.Cf.toFixed(0) + " mg/L  |  dP=" + state.dP_bar.toFixed(1) + " bar", padX + chW - 8, feedTop - 8);
+          ctx.fillStyle = sim.CP > 5 ? "#fda4af" : "#fcd34d";
+          ctx.textAlign = "left";
+          ctx.fillText("UPCYCLED PSf UF  Rm=" + (sim.Rm / 1e12).toFixed(2) + "e12", padX + 8, memTop + memH / 2 + 4);
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#fcd34d";
+          ctx.fillText("Cake Rc=" + fmtNum(sim.RcArr[sim.idx]) + " m^-1", padX + chW - 8, memTop + memH / 2 + 4);
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#67e8f9";
+          ctx.fillText("PERMEATE  Jw=" + jwNow.toFixed(1) + " LMH  |  Cp=" + sim.Cp.toFixed(1) + " mg/L  |  CP=" + fmtNum(sim.CP, 2), padX + 8, permTop + permH - 4);
+        }
+
+        /* ---------------------------------------------------------------
+         * 5. UPDATE UI, KPIs, TABLE & PLOTS
+         * --------------------------------------------------------------- */
+        var lastSim = null;
+
+        function updateBadgeText() {
+          var labels = {
+            summary: "ALL MODELS • OVERVIEW",
+            m1: state.sweepModel === "m1" ? "SIMULATING MODEL 1 • TMP SWEEP" : "MODEL 1 • DARCY'S LAW",
+            m2: state.sweepModel === "m2" ? "SIMULATING MODEL 2 • TIME EVOLUTION" : "MODEL 2 • RESISTANCE-IN-SERIES",
+            m3: state.sweepModel === "m3" ? "SIMULATING MODEL 3 • Cp SWEEP" : "MODEL 3 • SOLUTE REJECTION",
+            m4: state.sweepModel === "m4" ? "SIMULATING MODEL 4 • FILM THEORY" : "MODEL 4 • CONCENTRATION POLARIZATION",
+            m5: state.sweepModel === "m5" ? "SIMULATING MODEL 5 • FOULING DYNAMICS" : "MODEL 5 • FOULING DYNAMICS"
+          };
+          $("vizBadge").textContent = labels[state.tab] || "ALL MODELS • OVERVIEW";
+        }
+
+        function updateAll() {
+          var sim = runPhysics();
+          lastSim = sim;
+
+          // Update KPI pills
+          var jwCurr = sim.Jw2LMH[sim.idx];
+          var decl = sim.Jw_clean_LMH > 0 ? 100 * (sim.Jw_clean_LMH - jwCurr) / sim.Jw_clean_LMH : 0;
+          $("kpiClean").textContent = sim.Jw_clean_LMH.toFixed(2) + " LMH";
+          $("kpiCleanSub").textContent = sim.Jw_clean.toExponential(2) + " m/s";
+          $("kpiCurr").textContent = jwCurr.toFixed(2) + " LMH";
+          $("kpiCurrSub").textContent = "-" + decl.toFixed(1) + "% at t=" + state.t.toFixed(1) + "m";
+          $("kpiRobs").textContent = (sim.R_obs * 100).toFixed(1) + "%";
+          $("kpiRtrue").textContent = (sim.R_true * 100).toFixed(2) + "%";
+          $("kpiCP").textContent = fmtNum(sim.CP, 2);
+          $("kpiCmSub").textContent = "Cm = " + fmtNum(sim.Cm, 1) + " mg/L";
+          $("kpiCpBox").classList.toggle("warn", sim.CP > 5);
+          $("kpiRc").textContent = (sim.RcArr[sim.idx] / 1e12).toExponential(2);
+          $("kpiRtSub").textContent = "Rt = " + (sim.RtArr[sim.idx] / 1e12).toFixed(2) + "e12 m^-1";
+
+          $("timeScrubber").max = state.t_max;
+          $("timeScrubber").value = state.t;
+          $("timeReadout").textContent = "t = " + state.t.toFixed(1) + " min";
+          updateBadgeText();
+
+          // Mode banner
+          var mb = $("modeBanner");
+          if (state.mode === "corrected") {
+            mb.classList.add("show");
+            mb.innerHTML = "<strong>Corrected Physics Active:</strong> Carman&ndash;Kozeny includes particle density <code>rho_p</code> (no double-counted <code>mu</code>), cake mass couples to <code>Jw(t)</code>, water <code>mu = 0.89 mPa&middot;s</code> (25 &deg;C), and Film Theory uses exact partial rejection.";
+          } else {
+            mb.classList.remove("show");
+          }
+
+          // Parameter badges
+          $("val_Rm").textContent = (state.Rm / 1e12).toFixed(2);
+          $("val_dP").textContent = state.dP_bar.toFixed(1);
+          $("val_mu").textContent = (state.mode === "corrected" && !state.muTouched ? 0.89 : state.mu_mPas).toFixed(2);
+          $("val_Cf").textContent = state.Cf.toFixed(0);
+          $("val_Cp").textContent = state.Cp.toFixed(0);
+          $("val_kmt").textContent = state.k_mt.toExponential(1);
+          $("val_Rstar").textContent = (state.Rstar / 1e12).toFixed(2);
+          $("val_p").textContent = state.p.toFixed(2);
+          $("val_q").textContent = state.q.toFixed(3);
+          $("val_cr").textContent = state.cr.toFixed(1);
+          $("val_tmax").textContent = state.t_max.toFixed(0);
+          $("val_eps").textContent = state.eps.toFixed(2);
+          $("val_Dp").textContent = state.Dp_um.toFixed(1);
+          $("val_mcRate").textContent = state.mc_rate.toExponential(1);
+          $("val_rhoP").textContent = state.rho_p.toFixed(0);
+
+          $("row_mcRate").classList.toggle("hidden", state.mode === "corrected");
+          $("row_rhoP").classList.toggle("hidden", state.mode === "original");
+
+          // Shared sweeps
+          var dpX = [], jwY = [];
+          for (var i = 0; i < 100; i++) {
+            var bar = 0.5 + (i / 99) * 5.5;
+            dpX.push(bar);
+            jwY.push(((bar * 1e5) / (sim.mu * sim.Rm)) * LMH);
+          }
+
+          // Draw active tab plots
+          if (state.tab === "summary") {
+            drawPlot("sumM1", {
+              xMin: 0.5, xMax: 6.0, yMin: 0, yMax: Math.max.apply(null, jwY) * 1.1,
+              xLabel: "TMP (bar)", yLabel: "Flux (LMH)",
+              series: [{ xs: dpX, ys: jwY, color: "#06b6d4", name: "Jw" }],
+              vLines: [{ x: state.dP_bar, color: "#f43f5e" }],
+              hLines: [{ y: sim.Jw_clean_LMH, color: "#14b8a6" }]
+            });
+            drawPlot("sumM2", {
+              xMin: 0, xMax: state.t_max, yMin: Math.min.apply(null, sim.Jw2LMH) * 0.9, yMax: sim.Jw_clean_LMH * 1.06,
+              xLabel: "Time (min)", yLabel: "Flux (LMH)",
+              series: [{ xs: sim.tArr, ys: sim.Jw2LMH, color: "#f43f5e", name: "Model 2" }],
+              vLines: [{ x: state.t, color: "#06b6d4" }]
+            });
+            drawPlot("sumM5", {
+              xMin: 0, xMax: state.t_max,
+              yMin: Math.min(Math.min.apply(null, sim.Jw5LMH), sim.Jw_inf_LMH) * 0.92,
+              yMax: sim.Jw_clean_LMH * 1.06,
+              xLabel: "Time (min)", yLabel: "Flux (LMH)",
+              series: [{ xs: sim.tArr, ys: sim.Jw5LMH, color: "#06b6d4", name: "Model 5" }],
+              hLines: [{ y: sim.Jw_inf_LMH, color: "#14b8a6" }],
+              vLines: [{ x: state.t, color: "#f59e0b" }]
+            });
+            drawBar("sumBar", ["Observed R", "True R (CP-corr.)"], [sim.R_obs * 100, sim.R_true * 100], ["#14b8a6", "#06b6d4"], 90);
+
+            // Side-by-side table
+            var simO = runPhysics("original", state, state.t_max);
+            var simC = runPhysics("corrected", state, state.t_max);
+            var rows = [
+              ["Clean Pure Water Flux", "LMH", sim.Jw_clean_LMH.toFixed(2), simO.Jw_clean_LMH.toFixed(2), simC.Jw_clean_LMH.toFixed(2)],
+              ["Model 2 Flux at t_max", "LMH", sim.Jw2LMH[N - 1].toFixed(2), simO.Jw2LMH[N - 1].toFixed(2), simC.Jw2LMH[N - 1].toFixed(2)],
+              ["Cake Resistance Rc(t_max)", "m^-1", sim.RcArr[N - 1].toExponential(2), simO.RcArr[N - 1].toExponential(2), simC.RcArr[N - 1].toExponential(2)],
+              ["Observed Rejection R_obs", "%", (sim.R_obs * 100).toFixed(1), (simO.R_obs * 100).toFixed(1), (simC.R_obs * 100).toFixed(1)],
+              ["CP Modulus (Cm/Cb)", "-", fmtNum(sim.CP, 2), fmtNum(simO.CP, 2), fmtNum(simC.CP, 2)],
+              ["True Rejection R_true", "%", (sim.R_true * 100).toFixed(2), (simO.R_true * 100).toFixed(2), (simC.R_true * 100).toFixed(2)],
+              ["Model 5 Flux at t_max", "LMH", sim.Jw5LMH[N - 1].toFixed(2), simO.Jw5LMH[N - 1].toFixed(2), simC.Jw5LMH[N - 1].toFixed(2)],
+              ["Model 5 Asymptote (t→∞)", "LMH", sim.Jw_inf_LMH.toFixed(2), simO.Jw_inf_LMH.toFixed(2), simC.Jw_inf_LMH.toFixed(2)]
+            ];
+            $("summaryTbody").innerHTML = rows.map(function (r) {
+              return "<tr><td>" + r[0] + "</td><td>" + r[1] + "</td><td class='num' style='color:#67e8f9'>" + r[2] + "</td><td class='num'>" + r[3] + "</td><td class='num'>" + r[4] + "</td></tr>";
+            }).join("");
+          }
+
+          if (state.tab === "m1") {
+            drawPlot("cM1", {
+              xMin: 0.5, xMax: 6.0, yMin: 0, yMax: Math.max.apply(null, jwY) * 1.12,
+              xLabel: "Transmembrane Pressure TMP (bar)", yLabel: "Pure Water Flux Jw (LMH)",
+              series: [{ xs: dpX, ys: jwY, color: "#06b6d4", width: 2.6, name: "Upcycled PSf UF" }],
+              vLines: [{ x: state.dP_bar, color: "#f43f5e", label: "dP=" + state.dP_bar.toFixed(1) + " bar" }],
+              hLines: [{ y: sim.Jw_clean_LMH, color: "#14b8a6", label: "Jw=" + sim.Jw_clean_LMH.toFixed(1) + " LMH" }],
+              markers: [{ x: state.dP_bar, y: sim.Jw_clean_LMH, color: "#f43f5e", r: 6 }]
+            });
+          }
+
+          if (state.tab === "m2") {
+            drawPlot("cM2Flux", {
+              xMin: 0, xMax: state.t_max, yMin: Math.min.apply(null, sim.Jw2LMH) * 0.9, yMax: sim.Jw_clean_LMH * 1.08,
+              xLabel: "Time (min)", yLabel: "Permeate Flux (LMH)",
+              series: [{ xs: sim.tArr, ys: sim.Jw2LMH, color: "#06b6d4", width: 2.5, name: "Jw(t)" }],
+              hLines: [{ y: sim.Jw_clean_LMH, color: "#14b8a6", label: "Clean flux" }],
+              vLines: [{ x: state.t, color: "#f59e0b", label: "t=" + state.t.toFixed(0) + "m" }],
+              markers: [{ x: state.t, y: jwCurr, color: "#f43f5e", r: 5.5 }]
+            });
+            var rmA = sim.tArr.map(function () { return sim.Rm / 1e12; });
+            var rpA = sim.RpArr.map(function (v) { return v / 1e12; });
+            var rcA = sim.RcArr.map(function (v) { return v / 1e12; });
+            var rtA = sim.RtArr.map(function (v) { return v / 1e12; });
+            drawPlot("cM2Res", {
+              xMin: 0, xMax: state.t_max, yMin: 0, yMax: Math.max.apply(null, rtA) * 1.12,
+              xLabel: "Time (min)", yLabel: "Resistance (×10¹² m⁻¹)",
+              series: [
+                { xs: sim.tArr, ys: rmA, color: "#14b8a6", name: "Rm" },
+                { xs: sim.tArr, ys: rpA, color: "#a855f7", dash: [5, 4], name: "Rp" },
+                { xs: sim.tArr, ys: rcA, color: "#f59e0b", dash: [2, 3], name: "Rc" },
+                { xs: sim.tArr, ys: rtA, color: "#f43f5e", width: 2.5, name: "Rt" }
+              ],
+              vLines: [{ x: state.t, color: "#06b6d4" }]
+            });
+          }
+
+          if (state.tab === "m3") {
+            var cpX = [], rY = [];
+            for (var c3 = 0; c3 < 100; c3++) {
+              var cv = (c3 / 99) * sim.Cf;
+              cpX.push(cv);
+              rY.push(sim.Cf > 0 ? (1 - cv / sim.Cf) * 100 : 0);
+            }
+            drawPlot("cM3", {
+              xMin: 0, xMax: sim.Cf, yMin: 0, yMax: 105,
+              xLabel: "Permeate Dye Concentration Cp (mg/L)", yLabel: "Observed Rejection R (%)",
+              series: [{ xs: cpX, ys: rY, color: "#06b6d4", width: 2.6, name: "R = 1 - Cp/Cf" }],
+              hLines: [{ y: 90, color: "#14b8a6", label: "90% target" }],
+              markers: [{ x: sim.Cp, y: sim.R_obs * 100, color: "#f43f5e", r: 6.5, label: "Cp=" + sim.Cp.toFixed(0) + ", R=" + (sim.R_obs * 100).toFixed(1) + "%" }],
+              fmtY: function (v) { return v.toFixed(0) + "%"; }
+            });
+          }
+
+          if (state.tab === "m4") {
+            var jwMaxUm = Math.max(100, sim.Jw_eval * 1e6 * 1.3);
+            var jx = [], cpy = [];
+            for (var j4 = 0; j4 < 120; j4++) {
+              var um = (j4 / 119) * jwMaxUm;
+              jx.push(um);
+              cpy.push(Math.exp(clamp((um * 1e-6) / sim.k_mt, 0, 18)));
+            }
+            var maxCP = Math.max.apply(null, cpy);
+            var useLog = state.cpScaleMode === "log" || (state.cpScaleMode === "auto" && maxCP > 50);
+            drawPlot("cM4Mod", {
+              xMin: 0, xMax: jwMaxUm, yMin: 1, yMax: maxCP * 1.1, logY: useLog,
+              xLabel: "Permeate Flux Jw (µm/s)", yLabel: "CP Modulus Cm/Cb" + (useLog ? " (log)" : ""),
+              series: [{ xs: jx, ys: cpy, color: "#06b6d4", width: 2.5, name: "exp(Jw/k)" }],
+              vLines: [{ x: sim.Jw_eval * 1e6, color: "#f43f5e", label: "Jw=" + (sim.Jw_eval * 1e6).toFixed(1) }],
+              fmtY: function (v) { return v > 999 ? v.toExponential(1) : v.toFixed(1); }
+            });
+            var minC = Math.min(sim.Cf, Math.min.apply(null, sim.cProf));
+            var maxC = Math.max(sim.Cf * 1.05, Math.max.apply(null, sim.cProf));
+            drawPlot("cM4Prof", {
+              xMin: 0, xMax: 1, yMin: minC * 0.9, yMax: maxC * 1.06,
+              xLabel: "Distance from Wall y (0=wall, 1=bulk)", yLabel: "Concentration C (mg/L)",
+              series: [{ xs: sim.yArr, ys: sim.cProf, color: "#14b8a6", width: 2.5, name: "C(y)" }],
+              hLines: [
+                { y: sim.Cf, color: "#06b6d4", label: "Cb=" + sim.Cf.toFixed(0), align: "right" },
+                { y: sim.Cm, color: "#f43f5e", label: "Cm=" + fmtNum(sim.Cm, 0), align: "right" }
+              ],
+              markers: [{ x: 1, y: sim.cProf[99], color: "#f59e0b", r: 5, label: "y=1: " + fmtNum(sim.cProf[99], 1) }],
+              fmtY: function (v) { return v > 9999 ? v.toExponential(1) : v.toFixed(0); }
+            });
+          }
+
+          if (state.tab === "m5") {
+            drawPlot("cM5Flux", {
+              xMin: 0, xMax: state.t_max,
+              yMin: Math.min(Math.min.apply(null, sim.Jw2LMH), Math.min.apply(null, sim.Jw5LMH), sim.Jw_inf_LMH) * 0.92,
+              yMax: sim.Jw_clean_LMH * 1.06,
+              xLabel: "Time (min)", yLabel: "Permeate Flux (LMH)",
+              series: [
+                { xs: sim.tArr, ys: sim.Jw5LMH, color: "#06b6d4", width: 2.5, name: "Model 5 (Phys.)" },
+                { xs: sim.tArr, ys: sim.Jw2LMH, color: "#f43f5e", dash: [5, 4], width: 2, name: "Model 2 (RIS)" }
+              ],
+              hLines: [{ y: sim.Jw_inf_LMH, color: "#14b8a6", label: "Asymptote: " + sim.Jw_inf_LMH.toFixed(1) + " LMH", align: "right" }],
+              vLines: [{ x: state.t, color: "#f59e0b" }],
+              markers: [{ x: state.t_max, y: sim.Jw5LMH[N - 1], color: "#06b6d4", r: 5, label: sim.pctRstar.toFixed(1) + "% of R*" }]
+            });
+            var rfA = sim.RfArr.map(function (v) { return v / 1e12; });
+            drawPlot("cM5Rf", {
+              xMin: 0, xMax: state.t_max, yMin: 0, yMax: (sim.Rstar / 1e12) * 1.15,
+              xLabel: "Time (min)", yLabel: "Rf (×10¹² m⁻¹)",
+              series: [{ xs: sim.tArr, ys: rfA, color: "#f43f5e", width: 2.5, name: "Rf(t)" }],
+              hLines: [{ y: sim.Rstar / 1e12, color: "#14b8a6", label: "R*=" + (sim.Rstar / 1e12).toFixed(2) + "e12" }],
+              vLines: [{ x: state.t, color: "#f59e0b" }]
+            });
+          }
+        }
+
+        /* ---------------------------------------------------------------
+         * 6. CONTROLS, SWEEPS & ANIMATION LOOP
+         * --------------------------------------------------------------- */
+        function bindRange(id, fn) {
+          var el = $(id);
+          if (!el) return;
+          el.addEventListener("input", function () {
+            fn(parseFloat(el.value));
+            updateAll();
+          });
+        }
+
+        bindRange("in_Rm", function (v) { state.Rm = v * 1e12; });
+        bindRange("in_dP", function (v) { state.dP_bar = v; });
+        bindRange("in_mu", function (v) { state.mu_mPas = v; state.muTouched = true; });
+        bindRange("in_Cf", function (v) {
+          state.Cf = v;
+          $("in_Cp").max = v;
+          if (state.Cp > v) { state.Cp = v; $("in_Cp").value = v; }
+        });
+        bindRange("in_Cp", function (v) { state.Cp = v; });
+        bindRange("in_kmt", function (v) { state.k_mt = v; });
+        bindRange("in_Rstar", function (v) { state.Rstar = v * 1e12; });
+        bindRange("in_p", function (v) { state.p = v; });
+        bindRange("in_q", function (v) { state.q = v; });
+        bindRange("in_cr", function (v) { state.cr = v; });
+        bindRange("in_tmax", function (v) { state.t_max = v; if (state.t > v) state.t = v; });
+        bindRange("in_eps", function (v) { state.eps = v; });
+        bindRange("in_Dp", function (v) { state.Dp_um = v; });
+        bindRange("in_mcRate", function (v) { state.mc_rate = Math.pow(10, v); });
+        bindRange("in_rhoP", function (v) { state.rho_p = v; });
+
+        function syncInputs() {
+          $("in_Rm").value = state.Rm / 1e12;
+          $("in_dP").value = state.dP_bar;
+          $("in_mu").value = (state.mode === "corrected" && !state.muTouched) ? 0.89 : state.mu_mPas;
+          $("in_Cf").value = state.Cf;
+          $("in_Cp").max = state.Cf;
+          $("in_Cp").value = state.Cp;
+          $("in_kmt").value = state.k_mt;
+          $("in_Rstar").value = state.Rstar / 1e12;
+          $("in_p").value = state.p;
+          $("in_q").value = state.q;
+          $("in_cr").value = state.cr;
+          $("in_tmax").value = state.t_max;
+          $("in_eps").value = state.eps;
+          $("in_Dp").value = state.Dp_um;
+          $("in_mcRate").value = Math.log10(state.mc_rate);
+          $("in_rhoP").value = state.rho_p;
+        }
+
+        $("btnModeOrig").addEventListener("click", function () {
+          state.mode = "original";
+          $("btnModeOrig").classList.add("active");
+          $("btnModeCorr").classList.remove("active");
+          syncInputs();
+          updateAll();
+        });
+        $("btnModeCorr").addEventListener("click", function () {
+          state.mode = "corrected";
+          $("btnModeCorr").classList.add("active");
+          $("btnModeOrig").classList.remove("active");
+          syncInputs();
+          updateAll();
+        });
+
+        $("presetSelect").addEventListener("change", function (e) {
+          var p = PRESETS[e.target.value];
+          if (!p) return;
+          Object.assign(state, p);
+          state.t = 0;
+          syncInputs();
+          updateAll();
+        });
+
+        $("btnResetParams").addEventListener("click", function () {
+          Object.assign(state, PRESETS.default);
+          state.mu_mPas = state.mode === "corrected" ? 0.89 : 1.00;
+          state.muTouched = false;
+          state.t = 0;
+          $("presetSelect").value = "default";
+          syncInputs();
+          updateAll();
+        });
+
+        $("chkUseCleanJw").addEventListener("change", function (e) {
+          state.useCleanJwCP = e.target.checked;
+          updateAll();
+        });
+
+        $("btnCpScale").addEventListener("click", function () {
+          var order = ["auto", "linear", "log"];
+          var next = order[(order.indexOf(state.cpScaleMode) + 1) % 3];
+          state.cpScaleMode = next;
+          $("btnCpScale").textContent = "Y-Axis: " + (next === "auto" ? "Auto (Log if >50)" : (next === "log" ? "Log" : "Linear"));
+          updateAll();
+        });
+
+        // Playback controls
+        $("btnPlay").addEventListener("click", function () {
+          state.playing = !state.playing;
+          $("btnPlay").innerHTML = state.playing ? "&#10074;&#10074; Pause" : "&#9654; Play";
+        });
+        $("btnReset").addEventListener("click", function () {
+          state.playing = false;
+          state.sweepModel = null;
+          state.t = 0;
+          $("btnPlay").innerHTML = "&#9654; Play";
+          resetSimButtons();
+          updateAll();
+        });
+        $("btnSpeed").addEventListener("click", function () {
+          state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 5 : 1);
+          $("btnSpeed").textContent = state.speed + "×";
+        });
+        $("timeScrubber").addEventListener("input", function (e) {
+          state.t = parseFloat(e.target.value) || 0;
+          updateAll();
+        });
+
+        // Tabs
+        document.querySelectorAll(".tab-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.tab = btn.dataset.tab;
+            document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
+            document.querySelectorAll(".tab-pane").forEach(function (p) { p.classList.toggle("active", p.id === "tab-" + state.tab); });
+            updateAll();
+          });
+        });
+
+        // Per-model Simulate sweep buttons
+        function resetSimButtons() {
+          ["simM1", "simM2", "simM3", "simM4", "simM5"].forEach(function (id, idx) {
+            var b = $(id);
+            if (b) {
+              b.innerHTML = "&#9654; Simulate Model " + (idx + 1);
+              b.classList.remove("btn-rose");
+              b.classList.add("btn-cyan");
+            }
+          });
+        }
+        ["m1", "m2", "m3", "m4", "m5"].forEach(function (mKey, idx) {
+          var btn = $("simM" + (idx + 1));
+          if (!btn) return;
+          btn.addEventListener("click", function () {
+            if (state.sweepModel === mKey) {
+              state.sweepModel = null;
+              resetSimButtons();
+              updateAll();
+              return;
+            }
+            resetSimButtons();
+            state.sweepModel = mKey;
+            state.sweepProg = 0;
+            btn.innerHTML = "&#9632; Stop Simulation";
+            btn.classList.remove("btn-cyan");
+            btn.classList.add("btn-rose");
+            updateAll();
+          });
+        });
+
+        // Copy summary (guarded clipboard + textarea fallback)
+        $("btnCopy").addEventListener("click", function () {
+          if (!lastSim) return;
+          var txt = [
+            "Upcycled Membrane Performance Simulator (" + (state.mode === "corrected" ? "Corrected Physics" : "Original Script") + ")",
+            "dP = " + state.dP_bar.toFixed(1) + " bar | Rm = " + (state.Rm / 1e12).toFixed(2) + "e12 m^-1 | mu = " + lastSim.mu.toExponential(2) + " Pa.s",
+            "Clean Jw = " + lastSim.Jw_clean_LMH.toFixed(2) + " LMH | Jw2(t_max) = " + lastSim.Jw2LMH[N - 1].toFixed(2) + " LMH",
+            "R_obs = " + (lastSim.R_obs * 100).toFixed(1) + "% | R_true = " + (lastSim.R_true * 100).toFixed(2) + "% | CP = " + fmtNum(lastSim.CP, 2),
+            "Model 5 Jw(t_max) = " + lastSim.Jw5LMH[N - 1].toFixed(2) + " LMH | Asymptote = " + lastSim.Jw_inf_LMH.toFixed(2) + " LMH"
+          ].join("\n");
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).catch(function () {});
+            }
+          } catch (_) {}
+          var ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); } catch (_) {}
+          document.body.removeChild(ta);
+          var old = $("btnCopy").textContent;
+          $("btnCopy").textContent = "Copied!";
+          setTimeout(function () { $("btnCopy").textContent = old; }, 1200);
+        });
+
+        // Export CSV
+        $("btnExport").addEventListener("click", function () {
+          if (!lastSim) return;
+          var lines = ["t_min,Jw2_LMH,Jw5_LMH,Rp_m-1,Rc_m-1,Rt_m-1,Rf_m-1"];
+          for (var i = 0; i < N; i++) {
+            lines.push([
+              lastSim.tArr[i].toFixed(3),
+              lastSim.Jw2LMH[i].toFixed(4),
+              lastSim.Jw5LMH[i].toFixed(4),
+              lastSim.RpArr[i].toExponential(4),
+              lastSim.RcArr[i].toExponential(4),
+              lastSim.RtArr[i].toExponential(4),
+              lastSim.RfArr[i].toExponential(4)
+            ].join(","));
+          }
+          var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "membrane_simulation_" + state.mode + ".csv";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        });
+
+        window.addEventListener("resize", function () {
+          updateAll();
+          if (lastSim) renderVisualizer(lastSim);
+        });
+
+        // Main 60fps animation loop
+        var lastTs = performance.now();
+        function frame(now) {
+          var dt = Math.min(0.05, (now - lastTs) / 1000);
+          lastTs = now;
+          animPhase += dt * 0.9;
+
+          var dirty = false;
+          if (state.playing) {
+            state.t += dt * 12 * state.speed;
+            if (state.t > state.t_max) state.t = 0;
+            dirty = true;
+          }
+
+          if (state.sweepModel) {
+            state.sweepProg += dt * 0.28;
+            if (state.sweepProg >= 1) state.sweepProg = 0;
+            if (state.sweepModel === "m1") {
+              state.dP_bar = 0.5 + state.sweepProg * 5.5;
+              $("in_dP").value = state.dP_bar;
+            } else if (state.sweepModel === "m2" || state.sweepModel === "m5") {
+              state.t = state.sweepProg * state.t_max;
+            } else if (state.sweepModel === "m3") {
+              state.Cp = state.sweepProg * state.Cf;
+              $("in_Cp").value = state.Cp;
+            } else if (state.sweepModel === "m4") {
+              state.k_mt = 1e-5 + state.sweepProg * 2.4e-4;
+              $("in_kmt").value = state.k_mt;
+            }
+            dirty = true;
+          }
+
+          if (dirty) updateAll();
+          if (lastSim) renderVisualizer(lastSim);
+          requestAnimationFrame(frame);
+        }
+
+        syncInputs();
+        updateAll();
+        requestAnimationFrame(frame);
+      } catch (err) {
+        var b = document.getElementById("errorBanner");
+        if (b) {
+          b.style.display = "block";
+          b.textContent = "Simulator Error: " + (err && err.message ? err.message : String(err));
+        }
+      }
+    });
+  </script>
+</body>
+</html>
